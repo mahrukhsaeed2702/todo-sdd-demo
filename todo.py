@@ -96,6 +96,7 @@ def main(argv=None):
             task = delete_task(tasks, args.id)
             save_tasks(tasks)
             print(f"Deleted task {task['id']}: {task['title']}")
+            print(f"{len(tasks)} task(s) left")
     except ValueError as error:
         print(f"Error: {error}")
         return 1
