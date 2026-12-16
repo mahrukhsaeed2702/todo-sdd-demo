@@ -46,6 +46,13 @@ def complete_task(tasks, task_id):
             return task
     raise ValueError(f"No task with id {task_id}")
 
+def delete_task(tasks, task_id):
+    """Remove a task and return it."""
+    for task in tasks:
+        if task["id"] == task_id:
+            tasks.remove(task)
+            return task
+    raise ValueError(f"No task with id {task_id}")
 
 def format_tasks(tasks):
     """Turn the list of tasks into text for printing."""
@@ -69,7 +76,8 @@ def main(argv=None):
 
     p_done = sub.add_parser("done", help="Mark a task as done")
     p_done.add_argument("id", type=int, help="Task number")
-
+    p_delete = sub.add_parser("delete", help="Delete a task")
+    p_delete.add_argument("id", type=int, help="Task number")
     args = parser.parse_args(argv)
     tasks = load_tasks()
 
@@ -84,6 +92,10 @@ def main(argv=None):
             task = complete_task(tasks, args.id)
             save_tasks(tasks)
             print(f"Completed task {task['id']}: {task['title']}")
+        elif args.command == "delete":
+            task = delete_task(tasks, args.id)
+            save_tasks(tasks)
+            print(f"Deleted task {task['id']}: {task['title']}")
     except ValueError as error:
         print(f"Error: {error}")
         return 1
