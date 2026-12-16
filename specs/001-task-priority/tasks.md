@@ -163,6 +163,44 @@ priority: every command works and old tasks show as `(medium)`.
 
 ---
 
+## Phase 8: Filter the list by priority (FR-016, extends User Story 2)
+
+**Purpose**: Spec change after review: `list --priority <level>` shows only the tasks of one
+priority. Phases 1–7 are already implemented and committed; this phase builds only on them.
+Design: plan.md "FR-016 design decisions"; behaviour: the `list` section of contracts/cli.md.
+
+**Goal**: `list --priority high` (or `-p high`, any letter case) prints only high-priority tasks,
+in the same format and id order as `list`. `list` without the option is unchanged. An invalid
+level prints `Error: Priority must be one of: high, medium, low` and exits 1.
+
+**Independent Test**: With tasks of all three priorities (and one old task without a priority),
+`list --priority high` shows only the high tasks, `list --priority medium` includes the old task,
+`list --priority urgent` exits 1 with the error, and `list` still shows everything.
+
+### Tests for FR-016 ⚠️
+
+> Write these tests FIRST and check that they FAIL before implementation.
+
+- [X] T030 [US2] Write failing tests for `filter_by_priority` in test_todo.py: `"high"` returns only the high tasks, in input order; `"HIGH"` and `" high "` work the same; a task with no `priority` key and a task with stored value `"urgent"` are both returned for `"medium"` and not for `"high"`/`"low"`; done tasks are included; a level with no matching tasks returns `[]`; `"urgent"` raises `ValueError` with message `Priority must be one of: high, medium, low`; the input list is not changed
+- [X] T031 [US2] Write failing CLI tests for `list --priority` in test_todo.py, using the rows of the "Filter by priority" table in contracts/cli.md (`monkeypatch.chdir(tmp_path)` + `capsys`): `list --priority high` prints only the high lines in id order and returns 0; `list -p LOW` works; `list --priority medium` on an old-format tasks.json shows the old tasks as `(medium)`; `list --priority low` with no low tasks prints `No tasks with priority low.` and returns 0; `list --priority urgent` prints the priority error, returns 1, and leaves the tasks.json text unchanged; `list` with no tasks file and `--priority high` prints `No tasks with priority high.`. The existing `test_cli_list_sorted_by_priority` must keep passing unchanged (FR-016: no option = all tasks)
+
+### Implementation for FR-016
+
+- [X] T032 [US2] Implement `filter_by_priority(tasks, priority)` with a docstring in todo.py, placed next to `sort_by_priority`: validate `priority` with `parse_priority`, then return a new list of the tasks whose `get_priority(task)` equals it (read rule for data-model.md `Task.priority`: missing or invalid stored value counts as medium); no file I/O, no sorting inside
+- [X] T033 [US2] In `main()` in todo.py, give the `list` subparser an optional `--priority`/`-p` (default `None`, help text `show only tasks with this priority: high, medium or low`; no argparse `choices`, same reason as research.md R3). In the `list` branch: with no option, print exactly as now; with the option, filter with `filter_by_priority`, then `sort_by_priority`, then `format_tasks`, and if nothing matches print `No tasks with priority <level>.` (lowercase level). The `list` branch must never call `save_tasks`; an invalid level reaches the existing `except ValueError` and returns 1
+
+**Checkpoint**: `pytest` passes, including all 49 earlier tests; `list` without the option is unchanged.
+
+### Polish for FR-016
+
+- [X] T034 [P] Add `python todo.py list --priority high` to the "Run the app" examples in README.md, and extend the priority sentence to say that `list --priority <level>` shows only that level (FR-015, constitution Development Workflow)
+- [X] T035 Add `python todo.py list --priority high` to the module docstring "Usage" block at the top of todo.py
+- [X] T036 Readability pass on the FR-016 changes in todo.py: `filter_by_priority` has a docstring, no new imports, no classes, no file I/O in the logic function, and the `list` branch of `main()` stays short and easy to follow (Constitution I and II)
+- [X] T037 Run `pytest` from the repository root and confirm every test in test_todo.py passes
+- [X] T038 In a scratch folder (not the real tasks.json), run each row of the "Filter by priority" table in contracts/cli.md with `python <repo>/todo.py ...` and confirm the output and exit code match; also check that `python todo.py list --help` shows the `--priority` option
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -174,6 +212,10 @@ priority: every command works and old tasks show as `(medium)`.
 - **US3 (Phase 5)**: Depends on Foundational. The `priority` command is independent of US1/US2; its CLI tests set up tasks with `add`
 - **US4 (Phase 6)**: Depends on US1, US2 and US3 (its scenarios use `add --priority`, `list` and `priority`)
 - **Polish (Phase 7)**: Depends on all stories
+- **FR-016 filter (Phase 8)**: Depends on Foundational (`parse_priority`, `get_priority`) and US2
+  (`sort_by_priority`, `format_tasks`, the `list` branch). All of these are already done, so
+  Phase 8 can start now. T030–T031 (tests) → T032 (`filter_by_priority`) → T033 (`main()` wiring)
+  → T035–T038; T034 (README) can be done at any time
 
 ### User Story Dependencies
 
@@ -181,6 +223,8 @@ priority: every command works and old tasks show as `(medium)`.
 Setup → Foundational ─┬─> US1 (add) ──┬─> US2 (list) ──┐
                       │               │                 ├─> US4 (old files) → Polish
                       └─> US3 (priority command) ───────┘
+
+US2 (list) ──> Phase 8: list --priority filter (FR-016)
 ```
 
 ### Within Each User Story
@@ -197,6 +241,8 @@ Almost all work is in two files (todo.py, test_todo.py), so there are few safe p
 - T025 (README.md) can be done at any time after the plan, alongside any code task
 - After Foundational, US3's `set_priority` (T018, T020) does not depend on US1/US2 code, but it
   edits the same two files, so it is best done in sequence by one person
+- Phase 8: T034 (README.md) can be done alongside T030–T033; everything else in Phase 8 edits
+  todo.py or test_todo.py and runs in order
 
 ---
 
@@ -227,6 +273,8 @@ Task: "T025 Update README.md usage with --priority and the priority command"
 4. US3 → priority can be changed
 5. US4 → full backward-compatibility proof
 6. Polish → README, docstrings, quickstart run, then open the Pull Request
+7. Phase 8 (spec change, FR-016) → `list --priority` filter, tests, README; commit on the same
+   branch so it is part of the same Pull Request
 
 ---
 

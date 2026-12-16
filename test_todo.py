@@ -371,3 +371,101 @@ def test_old_file_load_and_save_adds_no_priority(old_tasks_file):
     path = old_tasks_file / "tasks.json"
     todo.save_tasks(todo.load_tasks(path), path)
     assert read_file(old_tasks_file) == OLD_TASKS
+
+
+# --- FR-016: filter the list by priority --------------------------------
+
+
+def mixed_tasks():
+    """Helper for tests: tasks of every priority, plus an old one and a bad one."""
+    return [
+        {"id": 1, "title": "A", "done": False, "priority": "low"},
+        {"id": 2, "title": "B", "done": False, "priority": "high"},
+        {"id": 3, "title": "Old", "done": False},
+        {"id": 4, "title": "D", "done": True, "priority": "high"},
+        {"id": 5, "title": "Bad", "done": False, "priority": "urgent"},
+    ]
+
+
+def test_filter_by_priority_keeps_only_that_level():
+    assert titles(todo.filter_by_priority(mixed_tasks(), "high")) == ["B", "D"]
+    assert titles(todo.filter_by_priority(mixed_tasks(), "low")) == ["A"]
+
+
+@pytest.mark.parametrize("level", ["HIGH", " high "])
+def test_filter_by_priority_any_case(level):
+    assert titles(todo.filter_by_priority(mixed_tasks(), level)) == ["B", "D"]
+
+
+def test_filter_by_priority_old_and_bad_values_count_as_medium():
+    assert titles(todo.filter_by_priority(mixed_tasks(), "medium")) == ["Old", "Bad"]
+
+
+def test_filter_by_priority_no_match():
+    tasks = [{"id": 1, "title": "A", "done": False, "priority": "low"}]
+    assert todo.filter_by_priority(tasks, "high") == []
+
+
+def test_filter_by_priority_rejects_bad_level():
+    with pytest.raises(ValueError, match="Priority must be one of: high, medium, low"):
+        todo.filter_by_priority(mixed_tasks(), "urgent")
+
+
+def test_filter_by_priority_does_not_change_input():
+    tasks = mixed_tasks()
+    todo.filter_by_priority(tasks, "high")
+    assert tasks == mixed_tasks()
+
+
+@pytest.fixture
+def four_tasks_file(tmp_path, monkeypatch, capsys):
+    """The four tasks from contracts/cli.md: low A, high B, medium C, high D (done)."""
+    monkeypatch.chdir(tmp_path)
+    todo.main(["add", "A", "--priority", "low"])
+    todo.main(["add", "B", "--priority", "high"])
+    todo.main(["add", "C", "--priority", "medium"])
+    todo.main(["add", "D", "--priority", "high"])
+    todo.main(["done", "4"])
+    capsys.readouterr()  # ignore the output of the setup commands
+    return tmp_path
+
+
+def test_cli_list_filter_high(four_tasks_file, capsys):
+    assert todo.main(["list", "--priority", "high"]) == 0
+    assert capsys.readouterr().out == "[ ] 2. B (high)\n[x] 4. D (high)\n"
+
+
+def test_cli_list_filter_short_option_any_case(four_tasks_file, capsys):
+    assert todo.main(["list", "-p", "LOW"]) == 0
+    assert capsys.readouterr().out == "[ ] 1. A (low)\n"
+
+
+def test_cli_list_filter_no_match(four_tasks_file, capsys):
+    todo.main(["delete", "1"])
+    capsys.readouterr()
+    assert todo.main(["list", "--priority", "low"]) == 0
+    assert capsys.readouterr().out == "No tasks with priority low.\n"
+
+
+def test_cli_list_filter_bad_level_leaves_file_unchanged(four_tasks_file, capsys):
+    before = (four_tasks_file / "tasks.json").read_text(encoding="utf-8")
+    assert todo.main(["list", "--priority", "urgent"]) == 1
+    assert capsys.readouterr().out == "Error: Priority must be one of: high, medium, low\n"
+    assert (four_tasks_file / "tasks.json").read_text(encoding="utf-8") == before
+
+
+def test_cli_list_filter_no_tasks_file(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert todo.main(["list", "--priority", "high"]) == 0
+    assert capsys.readouterr().out == "No tasks with priority high.\n"
+    assert not (tmp_path / "tasks.json").exists()
+
+
+def test_cli_list_filter_old_file_medium(old_tasks_file, capsys):
+    assert todo.main(["list", "--priority", "medium"]) == 0
+    assert capsys.readouterr().out == "[ ] 1. Buy milk (medium)\n[x] 2. Call Ali (medium)\n"
+
+
+def test_cli_list_filter_old_file_high(old_tasks_file, capsys):
+    assert todo.main(["list", "--priority", "high"]) == 0
+    assert capsys.readouterr().out == "No tasks with priority high.\n"

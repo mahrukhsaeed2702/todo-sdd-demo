@@ -16,14 +16,15 @@ The full step-by-step instructions are in **[DEMO_GUIDE.md](DEMO_GUIDE.md)**.
 python todo.py add "Buy milk"
 python todo.py add "Pay rent" --priority high
 python todo.py list
+python todo.py list --priority high
 python todo.py done 1
 python todo.py priority 1 low
 python todo.py delete 1
 ```
 
 Each task has a priority: `high`, `medium` or `low` (default `medium`, short option `-p`).
-`list` shows high-priority tasks first, then medium, then low. Tasks saved before
-priorities existed count as medium.
+`list` shows high-priority tasks first, then medium, then low, and `list --priority <level>`
+shows only the tasks of that level. Tasks saved before priorities existed count as medium.
 
 ## Run the tests
 

@@ -21,10 +21,10 @@ python todo.py add TITLE [--priority LEVEL | -p LEVEL]
 | `add "X" --priority urgent`              | `Error: Priority must be one of: high, medium, low` | 1 |
 | `add "   "`                              | `Error: Task title cannot be empty`  | 1    |
 
-## `list` (changed: priority shown, sorted)
+## `list` (changed: priority shown, sorted, optional filter)
 
 ```text
-python todo.py list
+python todo.py list [--priority LEVEL | -p LEVEL]
 ```
 
 - One line per task: `[<mark>] <id>. <title> (<priority>)`, where `<mark>` is `x` if done,
@@ -42,6 +42,34 @@ Example (tasks added in order: low "A", high "B", medium "C", high "D" done):
 [ ] 3. C (medium)
 [ ] 1. A (low)
 ```
+
+### Filter by priority (FR-016)
+
+- Without `--priority`: all tasks, exactly as above.
+- With `--priority LEVEL` (`high`, `medium` or `low`, any letter case): only the tasks whose
+  priority is `LEVEL`, in the same line format and order (by id). Done tasks are included.
+- Tasks with no stored priority (or an invalid stored value) count as `medium`, so they are shown
+  by `--priority medium` only.
+- No matching tasks: `No tasks with priority <level>.` (level in lowercase), exit 0.
+- `list` never writes `tasks.json`, with or without the option.
+
+Examples use the same four tasks as above (low "A", high "B", medium "C", high "D" done):
+
+| Input                        | Output                                              | Exit |
+|------------------------------|-----------------------------------------------------|------|
+| `list --priority high`       | `[ ] 2. B (high)` then `[x] 4. D (high)`            | 0    |
+| `list -p LOW`                | `[ ] 1. A (low)`                                    | 0    |
+| `list --priority medium`     | `[ ] 3. C (medium)`                                 | 0    |
+| `list --priority urgent`     | `Error: Priority must be one of: high, medium, low` | 1    |
+| `list --priority low` (after `delete 1`) | `No tasks with priority low.`           | 0    |
+| `list --priority high` (no tasks file)   | `No tasks with priority high.`          | 0    |
+
+With an old-format file `[{"id": 1, "title": "Old task", "done": false}]`:
+
+| Input                        | Output                         | Exit |
+|------------------------------|--------------------------------|------|
+| `list --priority medium`     | `[ ] 1. Old task (medium)`     | 0    |
+| `list --priority high`       | `No tasks with priority high.` | 0    |
 
 ## `priority` (new)
 
@@ -64,7 +92,8 @@ On any error, `tasks.json` is not written.
 ## Help
 
 `python todo.py --help` lists the `priority` command; `python todo.py add --help` shows the
-`--priority` option with its allowed values and default (FR-015).
+`--priority` option with its allowed values and default (FR-015); `python todo.py list --help`
+shows the `--priority` filter option with its allowed values (FR-016).
 
 ## File contract: `tasks.json`
 

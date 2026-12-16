@@ -7,6 +7,7 @@ Usage:
     python todo.py add "Buy milk"
     python todo.py add "Pay rent" --priority high
     python todo.py list
+    python todo.py list --priority high
     python todo.py done 1
     python todo.py priority 1 low
     python todo.py delete 1
@@ -104,6 +105,12 @@ def sort_by_priority(tasks):
     return sorted(tasks, key=priority_sort_key)
 
 
+def filter_by_priority(tasks, priority):
+    """Return a new list with only the tasks of one priority (old tasks count as medium)."""
+    priority = parse_priority(priority)
+    return [task for task in tasks if get_priority(task) == priority]
+
+
 def format_tasks(tasks):
     """Turn the list of tasks into text for printing."""
     if not tasks:
@@ -128,7 +135,12 @@ def main(argv=None):
         help="high, medium or low (default: medium)",
     )
 
-    sub.add_parser("list", help="Show all tasks")
+    p_list = sub.add_parser("list", help="Show tasks (all, or only one priority)")
+    p_list.add_argument(
+        "--priority",
+        "-p",
+        help="show only tasks with this priority: high, medium or low",
+    )
 
     p_done = sub.add_parser("done", help="Mark a task as done")
     p_done.add_argument("id", type=int, help="Task number")
@@ -148,7 +160,15 @@ def main(argv=None):
             save_tasks(tasks)
             print(f"Added task {task['id']}: {task['title']} ({task['priority']})")
         elif args.command == "list":
-            print(format_tasks(sort_by_priority(tasks)))
+            if args.priority is None:
+                print(format_tasks(sort_by_priority(tasks)))
+            else:
+                level = parse_priority(args.priority)
+                shown = filter_by_priority(tasks, level)
+                if shown:
+                    print(format_tasks(sort_by_priority(shown)))
+                else:
+                    print(f"No tasks with priority {level}.")
         elif args.command == "done":
             task = complete_task(tasks, args.id)
             save_tasks(tasks)

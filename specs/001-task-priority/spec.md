@@ -148,6 +148,7 @@ command works and old tasks show as medium.
 - **FR-014**: Changing a task's priority MUST NOT change its number, title or done status.
 - **FR-015**: The new priority option and command MUST appear in the app's built-in help and in
   the README.
+- **FR-016**: Users MUST be able to show only the tasks of one priority, for example `list --priority high`. Without this option, `list` shows all tasks as before. An invalid priority value MUST print an error and exit with code 1.
 
 ### Key Entities
 
@@ -181,5 +182,4 @@ command works and old tasks show as medium.
 - An old task gets an explicit priority saved only when the user changes it; until then it stays
   without one in the file and is read as medium. Either way the file stays readable by this
   version of the app.
-- Filtering the list by priority, and more than three priority levels, are out of scope.
 - The app's current single-user, single-file, command-line setup is unchanged.
