@@ -48,3 +48,16 @@ def test_save_and_load(tmp_path):
     todo.add_task(tasks, "Buy milk")
     todo.save_tasks(tasks, path)
     assert todo.load_tasks(path) == tasks
+
+def test_delete_task_removes_it():
+    tasks = []
+    todo.add_task(tasks, "Buy milk")
+    todo.add_task(tasks, "Call Ali")
+    deleted = todo.delete_task(tasks, 1)
+    assert deleted["title"] == "Buy milk"
+    assert [t["id"] for t in tasks] == [2]
+
+
+def test_delete_task_unknown_id():
+    with pytest.raises(ValueError):
+        todo.delete_task([], 99)
